@@ -1,0 +1,13 @@
+# Local setup notes
+
+## devbox is a `--via` machine through the ssh wrapper
+
+herdr-core runs under launchd with `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, so a plain `hc machine add devbox`
+uses `/usr/bin/ssh` and skips `~/.local/bin/ssh`, the wrapper that approves the Tailscale SSH check and
+renews AWS SSO in Chrome (`~/.config/tailscale-ssh-autoauth/README.md`). Without it the check hangs and
+`space.new` fails with "cannot reach devbox: no answer within 20 s". So devbox is added as:
+
+    hc machine add --name devbox --via '/Users/olegsmirnov/.local/bin/ssh -T -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 devbox'
+
+Keep it that way if you ever re-add devbox. Logins must happen only on a connection attempt: no
+launchd/cron keepalives.
