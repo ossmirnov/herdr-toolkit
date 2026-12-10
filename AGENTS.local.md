@@ -11,3 +11,7 @@ renews AWS SSO in Chrome (`~/.config/tailscale-ssh-autoauth/README.md`). Without
 
 Keep it that way if you ever re-add devbox. Logins must happen only on a connection attempt: no
 launchd/cron keepalives.
+
+`~/.ssh/config`'s `devbox` jumps through **vm-gogol** (moved off vm-trump on 2026-12-11: command
+round trip ~490 ms vs ~830 ms). The wrapper keys on `hostname devbox-oleg`, so the jump host doesn't
+matter to auto-auth. vm-trump's Outline/port-443 fallback does not cover vm-gogol.
