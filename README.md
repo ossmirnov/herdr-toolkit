@@ -18,6 +18,7 @@ files, state, logs. Our own mods and layouts show up as untracked until added.
 | `mods/open-file/` | `cmd-p`: open a file by path on the space's machine in a new tab, code with syntax colors, markdown rendered, images; `ctrl-,` wraps lines (below). The tab picker moved to `cmd-k`. |
 | `mods/forward/` | Logins on another machine (`aws sso login`, `gcloud auth login`, `codex login`, Claude Code's `/login`) get their browser callback: the port the command listens on there is forwarded from this computer's 127.0.0.1 for as long as the login runs (below). |
 | `vimrc` | Vim's configuration: the mouse on (`mouse=a`, SGR reporting), so a click in Vim moves the cursor, a drag selects and the wheel scrolls; Ctrl+C with text selected copies it to the Mac's clipboard, on devbox too. `~/.vimrc` is a symlink to it here and a copy of it on other machines. |
+| `claude-settings.json` | Claude Code's user settings: permissions, model and effort, theme, plugins (the built-in `cc-plugin-privacy` is off). `~/.claude/settings.json` is a symlink to it, and Claude Code saves through the link (`claude plugin enable/disable`, `/config`), so changes land here. |
 
 ## Space labels
 
@@ -227,6 +228,7 @@ git fetch origin
 git checkout -f master          # overwrites settings.json and keys.json with the tracked ones
 herdr-app do layout.switch '{"name":"my-main"}'
 ln -s ~/.config/herdr-app/vimrc ~/.vimrc   # Vim with the mouse on and Ctrl+C copying (skip if you have a vimrc)
+ln -sf ~/.config/herdr-app/claude-settings.json ~/.claude/settings.json   # Claude Code's settings (replaces that machine's own)
 ```
 
 The chosen layout is remembered by the app (`shared.json`), so it comes back on
