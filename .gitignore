@@ -62,3 +62,7 @@
 /mods/workspace-chrome/
 /mods/workspace-status/
 /mods/worktree/
+
+# Secrets
+.env
+/venice/.venv/

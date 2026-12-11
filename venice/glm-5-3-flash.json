@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "apiKeyHelper": ". \"$HOME/.config/herdr-app/venice/.env\" && printf %s \"$LITELLM_MASTER_KEY\"",
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:4747",
+    "ANTHROPIC_MODEL": "glm-5-3-flash-uncensored",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5-3-flash-uncensored",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5-3-flash-uncensored",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5-3-flash-uncensored",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "glm-5-3-flash-uncensored"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.config/herdr-app/venice/proxy.sh\" start",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}
