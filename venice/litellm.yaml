@@ -1,0 +1,22 @@
+# LiteLLM proxy: Claude Code speaks Anthropic's Messages API, Venice speaks
+# OpenAI's chat API; LiteLLM translates. Started by proxy.sh.
+
+x-venice: &venice
+  model: openai/glm-5-3-flash-uncensored
+  api_base: https://api.venice.ai/api/v1
+  api_key: os.environ/VENICE_API_KEY
+  extra_body:
+    venice_parameters:
+      # Venice otherwise prepends its own ~1k-token system prompt.
+      include_venice_system_prompt: false
+
+model_list:
+  - model_name: glm-5-3-flash-uncensored
+    litellm_params: *venice
+  # Anything else Claude Code asks for (claude-haiku-* for background
+  # tasks, and so on) goes to the same model.
+  - model_name: "*"
+    litellm_params: *venice
+
+litellm_settings:
+  drop_params: true # drop request fields Venice doesn't take instead of failing
