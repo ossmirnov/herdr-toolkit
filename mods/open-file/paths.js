@@ -18,15 +18,24 @@ export function sh(script, args, on) {
   return exec("sh", ["-c", script, "open-file", ...args], { on: on ?? null });
 }
 
-// Lists a folder for completion. $1: where relative paths start, $2: the typed folder
-// ("" = $1, "~" = home). Prints NUL-separated: "D", its absolute path, "H", the home,
-// then each entry (folders end with "/"), the first 500; or "E" and why.
+// Lists a folder's entries that match a typed name, for completion. $1: where relative
+// paths start, $2: the typed folder ("" = $1, "~" = home), $3: the name typed in it.
+// Matching is done here, on the machine, before the cap, so a big folder (/tmp) still
+// finds every match: names starting with $3 first, then names containing it (case
+// ignored), dotfiles only when $3 starts with ".". Prints NUL-separated: "D", the
+// folder's absolute path, "H", the home, how many entries match, then the first 500 of
+// them (folders end with "/"); or "E" and why.
 export const LIST = `cd -- "$1" 2>/dev/null || cd
 d=$2
 case "$d" in "") d=.;; "~") d=$HOME;; "~/"*) d=$HOME\${d#"~"};; esac
 cd -- "$d" 2>/dev/null || { printf 'E\\0%s' "no such folder"; exit 0; }
 printf 'D\\0%s\\0H\\0%s\\0' "$PWD" "$HOME"
-ls -1ApL 2>/dev/null | head -n 500 | tr '\\n' '\\000'`;
+ls -1ApL 2>/dev/null | Q=$3 awk -v lim=500 '
+BEGIN { q = tolower(ENVIRON["Q"]); dots = substr(q, 1, 1) == "." }
+{ n = tolower($0); if (!dots && substr(n, 1, 1) == ".") next
+  i = q == "" ? 1 : index(n, q); if (!i) next; total++
+  if (i == 1) { if (s < lim) first[++s] = $0 } else if (r < lim) rest[++r] = $0 }
+END { print total + 0; for (j = 1; j <= s; j++) print first[j]; for (j = 1; j <= r && s + j <= lim; j++) print rest[j] }' | tr '\\n' '\\000'`;
 
 // What a typed path is: "dir" or "file" (NUL, the absolute path, NUL, the size) or "missing".
 export const RESOLVE = `cd -- "$1" 2>/dev/null || cd
