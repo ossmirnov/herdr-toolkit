@@ -8,13 +8,13 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, props, closeOverlay, theme, shared, setShared, home } from "herdr";
 import { location, LIST, RESOLVE, sh, basename, dirname, join, ext, shorten, IMAGE } from "./paths.js";
 
-const RECENT = "open-file.recent", KEEP = 30, RECENT_SHOWN = 5, ROWS = 12, LIMIT = 500;
+const RECENT = "open-file.recent", KEEP = 30, RECENT_SHOWN = 5, ROWS = 12, KEEP_LISTINGS = 40;
 
 export default class Ask {
   init(cx) {
     this.loc = location();
     this.text = ""; this.at = 0; this.error = null; this.home = this.loc.on ? null : home();
-    this.listing = null; this.pending = null; this.resolving = false;
+    this.listings = new Map(); this.listing_now = false; this.resolving = false;
     this.input = InputState.new({ placeholder: "path/to/file, ../other, /absolute, ~/…" });
     this.input.on("change", (_e, cx) => { this.text = this.input.value(); this.at = 0; this.error = null; this.list(cx); cx.notify(); });
     this.input.on("submit", (_e, cx) => this.enter(cx));
@@ -34,31 +34,56 @@ export default class Ask {
 
   key() { return `${this.loc.on ?? ""}|${this.loc.cwd ?? ""}|${this.split().dir}`; }
 
+  // Whether listing l has every match of name q: it was asked for q; or for a name that q
+  // narrows (q contains it), nothing was cut by the cap, and it has dotfiles if q wants
+  // them; or the folder isn't there at all.
+  covers(l, q) {
+    if (l.error || l.q === q) return true;
+    const lq = l.q.toLowerCase(), qq = q.toLowerCase();
+    return l.total <= l.entries.length && qq.includes(lq) && (lq.startsWith(".") || !qq.startsWith("."));
+  }
+
+  // The listing for the typed path: one that has all its matches (exact), else the latest
+  // one of the same folder, filtered here while the machine is asked again.
+  current() {
+    const key = this.key(), q = this.split().base;
+    let exact = null, latest = null;
+    for (const l of this.listings.values()) if (l.key === key) { latest = l; if (this.covers(l, q)) exact = l; }
+    return { listing: exact ?? latest, exact: Boolean(exact) };
+  }
+
+  // Asks the machine for the typed folder's matches, unless a listing already has them.
+  // One question at a time; when it's answered the text may have moved on, so look again.
   list(cx) {
-    const key = this.key(), { dir } = this.split();
-    if (this.listing?.key === key || this.pending === key) return;
-    this.pending = key;
+    if (this.listing_now || this.current().exact) return;
+    const key = this.key(), { dir, base } = this.split();
+    this.listing_now = true;
     cx.spawn(async (cx) => {
-      let listing;
+      let l;
       try {
-        const r = await sh(LIST, [this.loc.cwd ?? "", dir === "/" ? "/" : dir.replace(/\/$/, "")], this.loc.on);
+        const r = await sh(LIST, [this.loc.cwd ?? "", dir === "/" ? "/" : dir.replace(/\/$/, ""), base], this.loc.on);
         const f = r.stdout.split("\0");
         if (f[0] === "D") {
-          const entries = f.slice(4).filter(Boolean).map((n) => (n.endsWith("/") ? { name: n.slice(0, -1), dir: true } : { name: n, dir: false }));
-          listing = { key, abs: f[1], entries, error: null };
+          const entries = f.slice(5).filter(Boolean).map((n) => (n.endsWith("/") ? { name: n.slice(0, -1), dir: true } : { name: n, dir: false }));
+          l = { key, q: base, abs: f[1], total: Math.max(+f[4] || 0, entries.length), entries, error: null };
           if (f[3]) this.home = f[3];
-        } else listing = { key, abs: null, entries: [], error: f[1] || "No such folder" };
-      } catch (e) { listing = { key, abs: null, entries: [], error: String(e?.message ?? e) }; }
-      if (this.pending === key) { this.pending = null; this.listing = listing; }
+        } else l = { key, q: base, abs: null, total: 0, entries: [], error: f[1] || "No such folder" };
+      } catch (e) { l = { key, q: base, abs: null, total: 0, entries: [], error: String(e?.message ?? e) }; }
+      const id = `${key}|${base}`;
+      this.listings.delete(id);
+      this.listings.set(id, l);
+      if (this.listings.size > KEEP_LISTINGS) this.listings.delete(this.listings.keys().next().value);
+      this.listing_now = false;
       cx.notify();
+      this.list(cx);
     });
   }
 
   rows() {
     const out = [];
     if (!this.text) for (const r of (shared(RECENT) ?? []).slice(0, RECENT_SHOWN)) out.push({ kind: "recent", path: r.path, on: r.on ?? null });
-    const l = this.listing;
-    if (l?.key === this.key() && l.abs) {
+    const l = this.current().listing;
+    if (l?.abs) {
       const q = this.split().base.toLowerCase(), dots = q.startsWith(".");
       const pool = l.entries.filter((e) => dots || !e.name.startsWith("."));
       const starts = pool.filter((e) => e.name.toLowerCase().startsWith(q));
@@ -133,13 +158,13 @@ export default class Ask {
     this.at = Math.max(0, Math.min(this.at, rows.length - 1));
     const start = Math.max(0, Math.min(this.at - Math.floor(ROWS / 2), rows.length - ROWS));
     const shown = rows.slice(start, start + ROWS);
-    const l = this.listing?.key === this.key() ? this.listing : null;
+    const { listing: l, exact } = this.current();
     const where = `${this.loc.on ?? "this computer"} · ${shorten(this.loc.cwd, this.home) || "~"}`;
     const note = this.error ? { text: this.error, color: t.blocked }
       : l?.error && this.text ? { text: l.error, color: t.dim }
-      : this.text && l && !rows.length ? { text: "No match here · Enter tries the path as typed", color: t.dim }
-      : l?.entries.length >= LIMIT ? { text: `Showing the first ${LIMIT} entries`, color: t.dim }
-      : !l && this.pending ? { text: "Listing…", color: t.dim }
+      : !exact && !rows.length ? { text: "Listing…", color: t.dim }
+      : this.text && !rows.length ? { text: "No match here · Enter tries the path as typed", color: t.dim }
+      : exact && l.total > l.entries.length ? { text: `Showing ${l.entries.length} of ${l.total} · type more to narrow`, color: t.dim }
       : null;
     return v_flex().id("open-file-ask").track_focus(this.handle).w_full().min_h(0).p(18).gap(10).bg(t.popover).text_size(13)
       .on_key_down((e, cx) => {
