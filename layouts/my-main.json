@@ -204,6 +204,14 @@
       },
       "edge": "bottom",
       "align": "end"
+    },
+    {
+      "id": "devbox-aws-hook",
+      "content": {
+        "mod": "devbox-aws"
+      },
+      "edge": "bottom",
+      "align": "end"
     }
   ]
 }

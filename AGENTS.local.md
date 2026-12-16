@@ -3,14 +3,18 @@
 ## devbox is a `--via` machine through the ssh wrapper
 
 herdr-core runs under launchd with `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, so a plain `hc machine add devbox`
-uses `/usr/bin/ssh` and skips `~/.local/bin/ssh`, the wrapper that approves the Tailscale SSH check and
-renews AWS SSO in Chrome (`~/.config/tailscale-ssh-autoauth/README.md`). Without it the check hangs and
+uses `/usr/bin/ssh` and skips `~/.local/bin/ssh`, the wrapper that approves the Tailscale SSH check in Chrome (`~/.config/tailscale-ssh-autoauth/README.md`). Without it the check hangs and
 `space.new` fails with "cannot reach devbox: no answer within 20 s". So devbox is added as:
 
     hc machine add --name devbox --via '/Users/olegsmirnov/.local/bin/ssh -T -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 devbox'
 
-Keep it that way if you ever re-add devbox. Logins must happen only on a connection attempt: no
-launchd/cron keepalives.
+Keep it that way if you ever re-add devbox. No launchd/cron keepalives or timers for logins: only events.
+
+AWS SSO on devbox is renewed (login older than 6 h, or a dead token) by `aws-sso-refresh` in that same folder,
+from two events: ssh's `LocalCommand` in `~/.ssh/config`, after a devbox connection has succeeded, and the mod
+`devbox-aws`, on activity in devbox terminals, because Herdr's one connection outlives the 12 h session. The
+mod is an invisible float (`devbox-aws-hook`) in `layouts/my-main.json`: another layout needs it too. If `aws`
+says "Token has expired", read `autoauth log-aws` first: every check is in there.
 
 If devbox shows `unreachable` while vm-gogol answers directly, suspect a dead shared connection:
 vm-gogol's ControlMaster survives network switches and swallows every client. The wrapper
