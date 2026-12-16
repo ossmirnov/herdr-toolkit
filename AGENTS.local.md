@@ -16,6 +16,10 @@ from two events: ssh's `LocalCommand` in `~/.ssh/config`, after a devbox connect
 mod is an invisible float (`devbox-aws-hook`) in `layouts/my-main.json`: another layout needs it too. If `aws`
 says "Token has expired", read `autoauth log-aws` first: every check is in there.
 
+Approvals happen in a pinned "ssh auto-auth" tab in Chrome's White Circle profile, reloaded by script, because
+every other way in (`open -g`, AppleScript new tab or set URL) pulls the person out of fullscreen Herdr. Don't
+go back to those; see "The parked tab" in the autoauth README.
+
 If devbox shows `unreachable` while vm-gogol answers directly, suspect a dead shared connection:
 vm-gogol's ControlMaster survives network switches and swallows every client. The wrapper
 (`drop_dead_master`) and `ServerAliveInterval 10`/`CountMax 3` on vm-gogol/vm-trump now handle it;
