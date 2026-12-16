@@ -16,9 +16,8 @@ from two events: ssh's `LocalCommand` in `~/.ssh/config`, after a devbox connect
 mod is an invisible float (`devbox-aws-hook`) in `layouts/my-main.json`: another layout needs it too. If `aws`
 says "Token has expired", read `autoauth log-aws` first: every check is in there.
 
-Approvals happen in a pinned "ssh auto-auth" tab in Chrome's White Circle profile, reloaded by script, because
-every other way in (`open -g`, AppleScript new tab or set URL) pulls the person out of fullscreen Herdr. Don't
-go back to those; see "The parked tab" in the autoauth README.
+Each approval opens a Chrome tab (White Circle profile) and goes straight back to the app in front; the tab
+closes itself. No pinned or otherwise permanent tab: the person rejected that.
 
 If devbox shows `unreachable` while vm-gogol answers directly, suspect a dead shared connection:
 vm-gogol's ControlMaster survives network switches and swallows every client. The wrapper
@@ -27,5 +26,5 @@ see "Dead shared connections" in the autoauth README. Check with
 `ssh -O check vm-gogol` + `lsof -nP -a -p <pid> -iTCP` (source address vs `ifconfig`).
 
 `~/.ssh/config`'s `devbox` jumps through **vm-gogol** (moved off vm-trump on 2026-12-11: command
-round trip ~490 ms vs ~830 ms). The wrapper keys on `hostname devbox-oleg`, so the jump host doesn't
-matter to auto-auth. vm-trump's Outline/port-443 fallback does not cover vm-gogol.
+round trip ~490 ms vs ~830 ms). The wrapper keys on the alias `devbox`, the only one
+automated (2026-12-16; `aws-dev` is retired), so the jump host doesn't matter to auto-auth. vm-trump's Outline/port-443 fallback does not cover vm-gogol.
