@@ -11,13 +11,23 @@ uses `/usr/bin/ssh` and skips `~/.local/bin/ssh`, the wrapper that approves the 
 Keep it that way if you ever re-add devbox. No launchd/cron keepalives or timers for logins: only events.
 
 AWS SSO on devbox is renewed (login older than 6 h, or a dead token) by `aws-sso-refresh` in that same folder,
-from two events: ssh's `LocalCommand` in `~/.ssh/config`, after a devbox connection has succeeded, and the mod
-`devbox-aws`, on activity in devbox terminals, because Herdr's one connection outlives the 12 h session. The
-mod is an invisible float (`devbox-aws-hook`) in `layouts/my-main.json`: another layout needs it too. If `aws`
-says "Token has expired", read `autoauth log-aws` first: every check is in there.
+from two events: ssh's `LocalCommand` in `~/.ssh/config`, after a devbox connection of the person's own has
+succeeded, and the mod `devbox-aws`, when devbox connects and on activity in devbox terminals. The mod is the
+only one that asks for Herdr, so it is an invisible float (`devbox-aws-hook`) in `layouts/my-main.json`:
+another layout needs it too. If `aws` says "Token has expired", read `autoauth log-aws` first: every check is
+in there, with who asked (`ssh`, `herdr`).
+
+Logins happen only when the person uses devbox, never because herdr-core reconnected (2026-12-18: with the
+lid closed and Herdr not running, herdr-core's reconnects in the Mac's dark wakes opened four login tabs).
+herdr-core runs under launchd with the Herdr window closed and dials devbox by itself; `~/.local/bin/ssh`
+recognises that connection by its parent process, switches `LocalCommand` off for it and lets its Tailscale
+check open a tab only while the Herdr app runs. Nothing opens a tab or asks devbox while the Mac is asleep
+(`awake` in the autoauth folder). Don't route AWS or any other login through herdr-core's connection again;
+"Only when you use devbox" in the autoauth README has the rules.
 
 Each approval opens a Chrome tab (White Circle profile) and goes straight back to the app in front; the tab
-closes itself. No pinned or otherwise permanent tab: the person rejected that.
+closes itself, also when the login never finished (after 5 min). No pinned or otherwise permanent tab: the
+person rejected that.
 
 If devbox shows `unreachable` while vm-gogol answers directly, suspect a dead shared connection:
 vm-gogol's ControlMaster survives network switches and swallows every client. The wrapper
